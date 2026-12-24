@@ -1,0 +1,59 @@
+name: Fürsət radarı
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"   # hər 20 dəqiqədən bir yoxlama
+    - cron: "0 4 * * *"      # 08:00 Bakı — səhər icmalı
+    - cron: "0 16 * * *"     # 20:00 Bakı — axşam icmalı
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check və ya digest"
+        default: check
+        type: choice
+        options: [check, digest]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Rejimi seç
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 4 * * *" ] || [ "${{ github.event.schedule }}" = "0 16 * * *" ]; then
+            echo "mode=digest" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=check" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Radarı işə sal
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python radar/main.py ${{ steps.mode.outputs.mode }}
+      - name: Vəziyyəti yadda saxla
+        if: always()
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "radar-bot@users.noreply.github.com"
+          git add state/
+          if ! git diff --cached --quiet; then
+            git commit -m "state: ${{ steps.mode.outputs.mode }} $(date -u +%FT%TZ)"
+            git pull --rebase --autostash && git push
+          fi

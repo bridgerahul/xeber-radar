@@ -1,0 +1,107 @@
+# Fürsət radarı — ayarlar
+# Bu faylı istədiyin vaxt dəyişə bilərsən: mənbə, adam və ya açar söz əlavə et / sil.
+
+# Bu bal və yuxarısı DƏRHAL Telegram-a gəlir (1-5 şkalası). Az bildiriş istəyirsənsə 5 et.
+alert_min_importance: 4
+# Bir yoxlamada ən çox neçə təcili bildiriş göndərilsin
+max_alerts_per_run: 5
+# Neçə saatdan köhnə xəbərlərə baxılmasın
+max_age_hours: 24
+
+# İzlənən mövzular (AI-a izah üçün)
+topics:
+  ai_models: "Yeni AI modellər: GPT, Claude, Gemini, DeepSeek, Qwen, Llama, Grok, Mistral, Kimi — çıxışlar, benchmark, qiymət"
+  china: "Çin texnologiyası: DeepSeek, Huawei, Alibaba, Tencent, ByteDance, Baidu, Xiaomi, çiplər, Çin hökumətinin texnologiya qərarları"
+  usa: "ABŞ texnologiya və siyasəti: Nvidia, Big Tech, ixrac qadağaları, Ağ Ev / Konqres AI qərarları"
+  startups: "Startap və investisiya: böyük raundlar, alışlar, yeni məhsullar"
+  people: "Texnologiya liderlərinin açıqlamaları, fikirləri və addımları"
+
+# İzlənən adamlar
+people:
+  - Sam Altman
+  - Elon Musk
+  - Jensen Huang
+  - Dario Amodei
+  - Demis Hassabis
+  - Mark Zuckerberg
+  - Satya Nadella
+  - Sundar Pichai
+  - Tim Cook
+  - Liang Wenfeng
+  - Jack Ma
+  - Lei Jun
+  - Masayoshi Son
+  - Mustafa Suleyman
+  - Andrej Karpathy
+  - Ilya Sutskever
+
+# Bu sözlərdən biri başlıqda/mətndə olmasa, ümumi xəbər lentlərindən gələn xəbər atılır
+# (rəsmi AI laboratoriya bloqları həmişə keçir)
+keywords:
+  - AI
+  - artificial intelligence
+  - model
+  - LLM
+  - GPT
+  - OpenAI
+  - Anthropic
+  - Claude
+  - Gemini
+  - DeepMind
+  - DeepSeek
+  - Qwen
+  - Llama
+  - Grok
+  - xAI
+  - Mistral
+  - Nvidia
+  - chip
+  - semiconductor
+  - China
+  - Chinese
+  - Beijing
+  - Huawei
+  - Alibaba
+  - Tencent
+  - ByteDance
+  - TikTok
+  - Baidu
+  - Xiaomi
+  - export
+  - tariff
+  - White House
+  - Congress
+  - regulation
+  - funding
+  - raises
+  - acquisition
+  - acquires
+  - startup
+  - valuation
+  - IPO
+  - robot
+  - agent
+
+feeds:
+  # --- Rəsmi AI laboratoriyalar (always: true = açar söz yoxlaması olmadan keçir)
+  - {name: OpenAI, url: "https://openai.com/news/rss.xml", always: true}
+  - {name: Google DeepMind, url: "https://deepmind.google/blog/rss.xml", always: true}
+  - {name: Google AI, url: "https://blog.google/technology/ai/rss/", always: true}
+  - {name: Hugging Face, url: "https://huggingface.co/blog/feed.xml", always: true}
+  - {name: "Anthropic (Google News)", url: "https://news.google.com/rss/search?q=Anthropic+Claude+when:1d&hl=en-US&gl=US&ceid=US:en", always: true}
+  # --- Etibarlı texnologiya mediası
+  - {name: TechCrunch AI, url: "https://techcrunch.com/category/artificial-intelligence/feed/"}
+  - {name: TechCrunch Venture, url: "https://techcrunch.com/category/venture/feed/"}
+  - {name: The Verge AI, url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"}
+  - {name: MIT Technology Review, url: "https://www.technologyreview.com/feed/"}
+  - {name: Bloomberg Tech, url: "https://feeds.bloomberg.com/technology/news.rss"}
+  - {name: "Reuters (Google News)", url: "https://news.google.com/rss/search?q=site:reuters.com+technology+when:1d&hl=en-US&gl=US&ceid=US:en"}
+  # --- Çin
+  - {name: SCMP Tech, url: "https://www.scmp.com/rss/36/feed"}
+  - {name: TechNode, url: "https://technode.com/feed/"}
+  - {name: Pandaily, url: "https://pandaily.com/feed/"}
+  # --- İcma / tərtibatçılar
+  - {name: Hacker News, url: "https://hnrss.org/frontpage?points=150"}
+  - {name: Simon Willison, url: "https://simonwillison.net/atom/everything/"}
+  # --- Önəmli adamlar (Google News axtarışı, adamlar siyahısından avtomatik qurulur)
+  - {name: "Liderlər (Google News)", url: "PEOPLE_SEARCH", always: true}

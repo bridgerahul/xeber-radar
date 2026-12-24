@@ -20,7 +20,7 @@ echo "=== 2/3  Chat ID ==="
 echo "İndi Telegram-da öz botunu aç və ona 'salam' yaz. Yazdıqdan sonra burada Enter bas."
 read -r "?Enter..."
 while true; do
-  CHAT_ID=$(TELEGRAM_BOT_TOKEN="$TOK" $PY radar/get_chat_id.py | grep -oE '= -?[0-9]+' | head -1 | tr -d '= ')
+  CHAT_ID=$(curl -s "https://api.telegram.org/bot${TOK}/getUpdates" | grep -oE '"chat":\{"id":-?[0-9]+' | tail -1 | grep -oE -- '-?[0-9]+$')
   if [ -n "$CHAT_ID" ]; then echo "✅ Chat ID tapıldı."; break; fi
   echo "❌ Mesaj tapılmadı. Bota 'salam' yaz, sonra Enter bas."
   read -r "?Enter..."

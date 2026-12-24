@@ -17,7 +17,7 @@ Claude ilə **sadə Azərbaycan dilində** izah edir və **Telegram**-a göndər
 2. **Claude API açarı:** https://platform.claude.com → API Keys → yeni açar (Billing-də balans olmalıdır).
 3. **GitHub secrets:** repo → Settings → Secrets and variables → Actions → bu üçünü əlavə et:
    `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ANTHROPIC_API_KEY`
-4. **Sınaq:** repo → Actions → "Fürsət radarı" → Run workflow (`check`, sonra `digest`).
+4. **Sınaq:** repo → Actions → "Xəbər radarı" → Run workflow (`check`, sonra `digest`).
 
 ## Ayarlar — `config.yaml`
 

@@ -1,10 +1,10 @@
-# Fürsət radarı 📡
+# Xəbər radarı 📡
 
 Texnologiya dünyasında baş verənləri (yeni AI modellər, Çin, ABŞ, startaplar, liderlərin addımları) izləyir,
 Claude ilə **sadə Azərbaycan dilində** izah edir və **Telegram**-a göndərir.
 
-- ⚡ **Təcili xəbər** (önəm 4-5/5): dərhal gəlir — nə oldu, niyə önəmlidir, 💡 fürsət, mənbə linki
-- 📋 **İcmal**: 08:00 və 20:00 (Bakı) — qısa məzmun + bölmələr üzrə tam shortlist + günün fürsəti + sözlük
+- ⚡ **Təcili xəbər** (önəm 5/5): dərhal gəlir — nə oldu, niyə önəmlidir, mənbə linki
+- 📋 **İcmal**: 08:00 və 20:00 (Bakı) — qısa məzmun + bölmələr üzrə tam shortlist + sözlük
 - GitHub Actions-da hər 15 dəqiqədən bir işləyir (kompüter sönülü olsa da)
 
 ## Quraşdırma (bir dəfəlik)

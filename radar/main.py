@@ -1,4 +1,4 @@
-"""Fürsət radarı: texnologiya xəbərlərini izləyir, Claude ilə sadə Azərbaycan dilində
+"""Xəbər radarı: texnologiya xəbərlərini izləyir, Claude ilə sadə Azərbaycan dilində
 izah edir və Telegram-a göndərir.
 
 Rejimlər:
@@ -51,18 +51,20 @@ CATEGORY_LABELS = {
     "other": "📌 Digər",
 }
 
-SYSTEM_PROMPT = """Sən "Fürsət radarı" adlı xəbər köməkçisisən. Oxucu Azərbaycandadır, texnologiya xəbərlərini \
-oxumağa yeni başlayıb. Məqsədi xəbər oxumaq deyil: dünyada baş verən önəmli dəyişikliklərdən dərhal xəbərdar olub \
-fürsətləri görmək və dəyərləndirməkdir.
+SYSTEM_PROMPT = """Sən texnologiya xəbərlərini izah edən redaktorsan. Oxucu Azərbaycandadır, ağıllıdır, \
+amma texnologiya dünyasını yaxından izləmir: şirkətləri, modelləri, adamları tanımaya bilər.
 
-Yazı qaydaları:
-- Hər şeyi Azərbaycan dilində, çox sadə, gündəlik dildə yaz. Qısa cümlələr.
-- Termin işlətmək lazımdırsa, mötərizədə 2-5 sözlə izah et (məs. "benchmark (modellərin sınaq testi)").
-- Yalnız verilən mənbə mətnində olanı de. Uydurma rəqəm, tarix, sitat əlavə etmə. Şayiə və ya \
-təsdiqlənməmiş xəbərdirsə, açıq yaz: "hələlik şayiədir".
-- Şişirtmə. Hər xəbər "inqilab" deyil. Səmimi və ayıq ol.
-- "Fürsət" hissəsində konkret ol: bu dəyişiklik kimə, nə üçün qapı açır — öyrənmək, istifadə etmək, \
-məhsul qurmaq, iş tapmaq, investisiya diqqəti. Fürsət yoxdursa, null qaytar; zorla fürsət uydurma."""
+Necə yazmalı:
+- Azərbaycan dilində, canlı və aydın yaz — dosta danışırmış kimi, rəsmi hesabat kimi yox.
+- Oxucu heç nə bilmir deyə düşün: şirkəti, adamı, məhsulu ilk dəfə çəkəndə yarım cümlə ilə kim/nə \
+olduğunu de (məs. "DeepSeek — Çinin ən güclü AI şirkətlərindən biri").
+- Kontekst ver: bundan əvvəl nə olmuşdu, bu xəbər nəyi dəyişir. Hadisəni böyük mənzərəyə bağla.
+- Termin lazımdırsa, mötərizədə sadə izah et.
+- Boş, hər xəbərə yapışan cümlələr yazma ("bu önəmli addımdır", "maraqlı olacaq", "izləməyə dəyər"). \
+Hər cümlə yeni məlumat versin.
+- Oxucuya məsləhət vermə, "sən nə etməlisən" yazma. Yalnız nə baş verdiyini aydın izah et.
+- Yalnız mənbədə olanı de. Rəqəm, tarix, sitat uydurma. Təsdiqlənməyibsə, açıq de: "hələlik şayiədir".
+- Şişirtmə, sakit və dəqiq ol."""
 
 ANALYZE_SCHEMA = {
     "type": "object",
@@ -77,20 +79,28 @@ ANALYZE_SCHEMA = {
                     "importance": {"type": "integer"},
                     "category": {"type": "string", "enum": list(CATEGORY_LABELS)},
                     "title_az": {"type": "string"},
-                    "what_az": {"type": "string"},
-                    "why_az": {"type": "string"},
-                    "opportunity_az": {"type": ["string", "null"]},
+                    "summary_az": {"type": "string"},
                     "repeats_alerted": {"type": "boolean"},
                 },
                 "required": [
                     "id", "relevant", "importance", "category", "title_az",
-                    "what_az", "why_az", "opportunity_az", "repeats_alerted",
+                    "summary_az", "repeats_alerted",
                 ],
                 "additionalProperties": False,
             },
         }
     },
     "required": ["items"],
+    "additionalProperties": False,
+}
+
+ALERT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title_az": {"type": "string"},
+        "story_az": {"type": "string"},
+    },
+    "required": ["title_az", "story_az"],
     "additionalProperties": False,
 }
 
@@ -121,7 +131,6 @@ DIGEST_SCHEMA = {
                 "additionalProperties": False,
             },
         },
-        "opportunity_of_day": {"type": ["string", "null"]},
         "glossary": {
             "type": "array",
             "items": {
@@ -132,7 +141,7 @@ DIGEST_SCHEMA = {
             },
         },
     },
-    "required": ["tldr", "sections", "opportunity_of_day", "glossary"],
+    "required": ["tldr", "sections", "glossary"],
     "additionalProperties": False,
 }
 
@@ -261,19 +270,26 @@ def collect_new_items(cfg: dict, seen: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- Claude
 
-def ask_claude(prompt: str, schema: dict) -> dict | None:
+def ask_claude(prompt: str, schema: dict, tools: list | None = None) -> dict | None:
     import anthropic
 
     client = anthropic.Anthropic()
-    response = client.beta.messages.create(
-        model=MODEL,
-        max_tokens=16000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": prompt}],
-    )
+    messages = [{"role": "user", "content": prompt}]
+    extra = {"tools": tools} if tools else {}
+    for _ in range(4):  # server alətləri uzun işdə pause_turn qaytara bilər — davam etdiririk
+        response = client.beta.messages.create(
+            model=MODEL,
+            max_tokens=16000,
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
+            system=SYSTEM_PROMPT,
+            messages=messages,
+            **extra,
+        )
+        if response.stop_reason != "pause_turn":
+            break
+        messages = [messages[0], {"role": "assistant", "content": response.content}]
     if response.stop_reason != "end_turn":
         print(f"[xəbərdarlıq] Claude cavabı istifadə edilmədi: {response.stop_reason}", file=sys.stderr)
         return None
@@ -299,15 +315,16 @@ Oxucunun maraq dairəsi:
 {topics}
 
 Hər xəbər üçün:
-- relevant: maraq dairəsinə aiddirmi və həqiqətən xəbərdirmi (reklam, köhnə mövzu, kiçik yeniləmə = false)
-- importance 1-5: 5 = dünyanı dəyişən (məs. böyük yeni AI modeli, böyük qadağa/qanun, nəhəng alış); \
-4 = çox önəmli, bu gün bilinməli; 3 = maraqlı; 2 = kiçik; 1 = əhəmiyyətsiz
+- relevant: maraq dairəsinə aiddirmi və həqiqətən YENİ hadisədirmi? Rəy yazısı, icmal, "necə istifadə etməli" \
+bələdçisi, reklam, şəxsi həyat/qeybət, artıq həftələr əvvəl olmuş hadisə haqqında yazı = false
+- importance 1-5:
+  5 = sahəni dəyişən, bu gün baş vermiş böyük hadisə: aparıcı şirkətin yeni əsas AI modeli, böyük dövlət \
+qərarı/qadağa, milyardlıq alış, sahəni sarsıdan olay. Ayda bir neçə dəfə olur, nadir ver.
+  4 = çox önəmli yeni hadisə; 3 = maraqlı; 2 = kiçik; 1 = əhəmiyyətsiz
 - category: ai_models | china | usa | startups | people | other
-- title_az: qısa Azərbaycan dilində başlıq
-- what_az: nə oldu (1 cümlə, çox sadə)
-- why_az: niyə önəmlidir (1-2 cümlə)
-- opportunity_az: oxucu üçün konkret fürsət (1 cümlə) və ya null
-- repeats_alerted: bu xəbər artıq göndərilmiş xəbərlərdən birinin təkrarıdırsa true
+- title_az: aydın Azərbaycan dilində başlıq (nə baş verdiyini desin)
+- summary_az: 1-2 cümlə, kontekstlə: kim kimdir, nə baş verdi, nə dəyişir
+- repeats_alerted: bu hadisə artıq göndərilmiş xəbərlərdən birinin təkrarıdırsa true
 
 Artıq göndərilmiş təcili xəbərlər:
 {recent}
@@ -320,19 +337,39 @@ Xəbərlər:
     return {r["id"]: r for r in result.get("items", [])}
 
 
+def write_alert(item: dict, a: dict) -> dict | None:
+    prompt = f"""Bu xəbər haqqında Telegram üçün qısa izah yaz.
+
+Əvvəlcə web_fetch ilə məqaləni oxu. Açılmasa (bağlıdır, yönləndirmədir), web_search ilə eyni hadisəni \
+etibarlı mənbədə tap. Yazını yalnız oxuduğun faktlara əsaslandır.
+
+- title_az: aydın başlıq, nə baş verdiyini desin
+- story_az: 4-6 cümlə, bir və ya iki abzas. Kim kimdir, əvvəl nə olmuşdu, indi nə baş verdi, \
+bu nəyi dəyişir. Konkret faktlar (rəqəm, ad, tarix) varsa, işlət. Siyahı və başlıqlar yox, axıcı mətn.
+
+Mənbə: {item['source']}
+Başlıq: {item['title']}
+Qısa təsvir: {item['summary']}
+Link: {item['link']}"""
+    tools = [
+        {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 2, "max_content_tokens": 12000},
+        {"type": "web_search_20260318", "name": "web_search", "max_uses": 2},
+    ]
+    return ask_claude(prompt, ALERT_SCHEMA, tools=tools)
+
+
 def build_digest(pending: list[dict]) -> dict | None:
     news = "\n\n".join(
         f"[{p['id']}] ({p['source']}, önəm {p.get('importance', '?')})\n{p.get('title_az') or p['title']}\n"
-        f"{p.get('what_az') or p['summary']}"
+        f"{p.get('summary_az') or p['summary']}"
         for p in pending
     )
     prompt = f"""Aşağıdakı xəbərlərdən gündəlik icmal hazırla.
 
 - tldr: günün ən önəmli 3-5 hadisəsi, hər biri 1 sadə cümlə
 - sections: kateqoriyalar üzrə qısa siyahı (tam əhatəli shortlist). Eyni hadisəni yazan bir neçə xəbəri \
-birləşdir (ids-də hamısını göstər). Hər entry 1-2 cümlə: nə oldu + niyə önəmlidir. Ən önəmlilər yuxarıda. \
-Önəmi 1 olan və mənasız xəbərləri at. Boş kateqoriya göstərmə.
-- opportunity_of_day: bu gün görünən ən real fürsət (2-3 cümlə) və ya null
+birləşdir (ids-də hamısını göstər). Hər entry 1-2 aydın cümlə, kontekstlə (kim kimdir, nə dəyişir). \
+Ən önəmlilər yuxarıda. Önəmi 1-2 olan, qeybət və mənasız xəbərləri at. Boş kateqoriya göstərmə.
 - glossary: icmalda keçən, yeni başlayan üçün çətin 0-4 termin və sadə izahı
 
 Xəbərlər:
@@ -378,22 +415,17 @@ def send_telegram(text: str, dry_run: bool, preview: bool = False) -> None:
         time.sleep(0.5)
 
 
-def format_alert(item: dict, a: dict) -> str:
-    lines = [
-        f"⚡ <b>{esc(a['title_az'])}</b>",
-        f"{CATEGORY_LABELS.get(a['category'], '')} · önəm {a['importance']}/5",
-        "",
-        f"<b>Nə oldu:</b> {esc(a['what_az'])}",
-        f"<b>Niyə önəmlidir:</b> {esc(a['why_az'])}",
-    ]
-    if a.get("opportunity_az"):
-        lines.append(f"💡 <b>Fürsət:</b> {esc(a['opportunity_az'])}")
-    lines.append(f'\n🔗 <a href="{esc(item["link"])}">{esc(item["source"])}</a>')
-    return "\n".join(lines)
+def format_alert(item: dict, a: dict, text: dict) -> str:
+    return (
+        f"⚡ <b>{esc(text['title_az'])}</b>\n"
+        f"<i>{CATEGORY_LABELS.get(a['category'], '')}</i>\n\n"
+        f"{esc(text['story_az'])}\n\n"
+        f'🔗 <a href="{esc(item["link"])}">{esc(item["source"])}</a>'
+    )
 
 
 def format_digest(d: dict, by_id: dict[str, dict], label: str) -> str:
-    out = [f"📋 <b>Fürsət radarı — {label} icmalı</b>"]
+    out = [f"📋 <b>Xəbər radarı — {label} icmalı</b>"]
     if d.get("tldr"):
         out.append("<b>Qısa məzmun</b>\n" + "\n".join(f"• {esc(t)}" for t in d["tldr"]))
     for sec in d.get("sections", []):
@@ -405,8 +437,6 @@ def format_digest(d: dict, by_id: dict[str, dict], label: str) -> str:
             refs = " ".join(f'<a href="{esc(x["link"])}">[{esc(x["source"])}]</a>' for x in links[:3])
             rows.append(f"• {esc(e['text_az'])} {refs}".rstrip())
         out.append(f"<b>{CATEGORY_LABELS.get(sec['category'], sec['category'])}</b>\n" + "\n".join(rows))
-    if d.get("opportunity_of_day"):
-        out.append(f"💡 <b>Günün fürsəti</b>\n{esc(d['opportunity_of_day'])}")
     if d.get("glossary"):
         out.append("📖 <b>Sözlük</b>\n" + "\n".join(
             f"• <b>{esc(g['term'])}</b> — {esc(g['explain_az'])}" for g in d["glossary"]))
@@ -449,8 +479,11 @@ def run_check(cfg: dict, dry_run: bool, no_ai: bool) -> None:
             if (a["importance"] >= cfg.get("alert_min_importance", 4)
                     and not a["repeats_alerted"]
                     and sent < cfg.get("max_alerts_per_run", 5)):
-                send_telegram(format_alert(it, a), dry_run, preview=True)
-                alerted.append({"title_az": a["title_az"], "ts": ts})
+                text = write_alert(it, a)
+                if text is None:
+                    continue
+                send_telegram(format_alert(it, a, text), dry_run, preview=True)
+                alerted.append({"title_az": text["title_az"], "ts": ts})
                 sent += 1
         print(f"Göndərilən təcili xəbər: {sent}")
 
@@ -485,11 +518,19 @@ def run_digest(dry_run: bool) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["check", "digest"])
+    ap.add_argument("mode", choices=["check", "digest", "test-alert"])
     ap.add_argument("--dry-run", action="store_true", help="Telegram-a göndərmə, state yazma")
     ap.add_argument("--no-ai", action="store_true", help="Claude-u çağırma (yalnız check)")
     args = ap.parse_args()
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+    if args.mode == "test-alert":
+        # Sınaq: yığılmış ən önəmli 2 xəbər üçün təcili mətn yaz və ekrana çıxar (Telegram-a göndərmir)
+        pending = sorted(load_json(PENDING_FILE, []), key=lambda p: -p.get("importance", 0))[:2]
+        for it in pending:
+            text = write_alert(it, it)
+            print(f"--- {it['title']}")
+            print(format_alert(it, it, text) if text else "(alınmadı)")
+        return
     if args.mode == "check":
         run_check(cfg, args.dry_run, args.no_ai)
     else:

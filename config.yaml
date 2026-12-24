@@ -1,10 +1,10 @@
-# Fürsət radarı — ayarlar
+# Xəbər radarı — ayarlar
 # Bu faylı istədiyin vaxt dəyişə bilərsən: mənbə, adam və ya açar söz əlavə et / sil.
 
 # Bu bal və yuxarısı DƏRHAL Telegram-a gəlir (1-5 şkalası). Az bildiriş istəyirsənsə 5 et.
-alert_min_importance: 4
+alert_min_importance: 5
 # Bir yoxlamada ən çox neçə təcili bildiriş göndərilsin
-max_alerts_per_run: 5
+max_alerts_per_run: 2
 # Neçə saatdan köhnə xəbərlərə baxılmasın
 max_age_hours: 24
 

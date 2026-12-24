@@ -1,4 +1,4 @@
-name: Fürsət radarı
+name: Xəbər radarı
 
 on:
   schedule:
@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check və ya digest"
+        description: "check, digest və ya test-alert (sınaq, Telegram-a göndərmir)"
         default: check
         type: choice
-        options: [check, digest]
+        options: [check, digest, test-alert]
 
 permissions:
   contents: write

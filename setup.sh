@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Fürsət radarı — bir dəfəlik quraşdırma. İşə sal: ./setup.sh
+# Xəbər radarı — bir dəfəlik quraşdırma. İşə sal: ./setup.sh
 cd "$(dirname "$0")"
 PY=.venv/bin/python
 
@@ -43,7 +43,7 @@ gh secret set ANTHROPIC_API_KEY --body "$KEY" || { echo "❌ GitHub-a yazmaq al�
 
 curl -s "https://api.telegram.org/bot${TOK}/sendMessage" \
   --data-urlencode "chat_id=${CHAT_ID}" \
-  --data-urlencode "text=📡 Fürsət radarı qoşuldu! İlk xəbərlər tezliklə gələcək." >/dev/null
+  --data-urlencode "text=📡 Xəbər radarı qoşuldu! İlk xəbərlər tezliklə gələcək." >/dev/null
 
 echo ""
 echo "🎉 Hazırdır! Telegram-a sınaq mesajı göndərildi. Claude Code-a 'hazır' yaz."

@@ -5,7 +5,7 @@ Claude ilə **sadə Azərbaycan dilində** izah edir və **Telegram**-a göndər
 
 - ⚡ **Təcili xəbər** (önəm 4-5/5): dərhal gəlir — nə oldu, niyə önəmlidir, 💡 fürsət, mənbə linki
 - 📋 **İcmal**: 08:00 və 20:00 (Bakı) — qısa məzmun + bölmələr üzrə tam shortlist + günün fürsəti + sözlük
-- GitHub Actions-da hər 30 dəqiqədən bir işləyir (kompüter sönülü olsa da)
+- GitHub Actions-da hər 15 dəqiqədən bir işləyir (kompüter sönülü olsa da)
 
 ## Quraşdırma (bir dəfəlik)
 

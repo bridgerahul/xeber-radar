@@ -2,7 +2,7 @@ name: Fürsət radarı
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # hər 30 dəqiqədən bir yoxlama
+    - cron: "*/15 * * * *"   # hər 15 dəqiqədən bir yoxlama
     - cron: "0 4 * * *"      # 08:00 Bakı — səhər icmalı
     - cron: "0 16 * * *"     # 20:00 Bakı — axşam icmalı
   workflow_dispatch:

@@ -5,7 +5,7 @@ Claude ilə **sadə Azərbaycan dilində** izah edir və **Telegram**-a göndər
 
 - ⚡ **Təcili xəbər** (önəm 4-5/5): dərhal gəlir — nə oldu, niyə önəmlidir, 💡 fürsət, mənbə linki
 - 📋 **İcmal**: 08:00 və 20:00 (Bakı) — qısa məzmun + bölmələr üzrə tam shortlist + günün fürsəti + sözlük
-- GitHub Actions-da hər 20 dəqiqədən bir işləyir (kompüter sönülü olsa da)
+- GitHub Actions-da hər 30 dəqiqədən bir işləyir (kompüter sönülü olsa da)
 
 ## Quraşdırma (bir dəfəlik)
 
@@ -35,5 +35,5 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 ## Xərc
 
 Claude Opus 5.6 yalnız yeni xəbər olanda çağırılır, bir dəfədə ən çox 40 xəbər. Təxminən gündə $1-3.
-GitHub Actions: private repoda ayda 2000 dəqiqə pulsuzdur. Hər işləmə ~1 dəq çəkir, ayda ~2200 işləmə olur,
-yəni limit keçilə bilər. Belə olsa, ya repo-nu public et (pulsuz və limitsiz), ya da cron-u `*/30` et.
+GitHub Actions: private repoda ayda 2000 dəqiqə pulsuzdur; 30 dəqiqəlik interval ayda ~1500 dəqiqə edir.
+Daha tez istəsən (`*/15`), limit keçilir — o zaman repo-nu public etmək olar (Actions limitsiz olur).

@@ -100,8 +100,10 @@ ALERT_SCHEMA = {
     "properties": {
         "title_az": {"type": "string"},
         "story_az": {"type": "string"},
+        "event_date": {"type": "string"},
+        "is_fresh": {"type": "boolean"},
     },
-    "required": ["title_az", "story_az"],
+    "required": ["title_az", "story_az", "event_date", "is_fresh"],
     "additionalProperties": False,
 }
 
@@ -304,13 +306,27 @@ def ask_claude(prompt: str, schema: dict, tools: list | None = None) -> dict | N
         return None
 
 
+def today_baku() -> str:
+    return datetime.now(BAKU).strftime("%Y-%m-%d")
+
+
+def pub_date(it: dict) -> str:
+    return datetime.fromtimestamp(it["published"], BAKU).strftime("%Y-%m-%d %H:%M")
+
+
 def analyze(items: list[dict], cfg: dict, alerted: list[dict]) -> dict[str, dict]:
     topics = "\n".join(f"- {k}: {v}" for k, v in cfg["topics"].items())
-    recent = "\n".join(f"- {a['title_az']}" for a in alerted[-40:]) or "(yoxdur)"
+    recent = "\n".join(f"- {a['title_az']}" for a in alerted[-60:]) or "(yoxdur)"
     news = "\n\n".join(
-        f"[{it['id']}] ({it['source']})\nBaşlıq: {it['title']}\nMətn: {it['summary']}" for it in items
+        f"[{it['id']}] ({it['source']}, məqalə tarixi: {pub_date(it)})\nBaşlıq: {it['title']}\nMətn: {it['summary']}"
+        for it in items
     )
-    prompt = f"""Aşağıdakı yeni xəbərləri dəyərləndir.
+    prompt = f"""Bu gün: {today_baku()} (Bakı vaxtı). Aşağıdakı yeni xəbərləri dəyərləndir.
+
+DİQQƏT: məqalənin yeni olması hadisənin yeni olması demək deyil. Çox vaxt məqalə günlər əvvəl baş vermiş \
+hadisəni təkrar yazır, şərh edir və ya gec xəbər verir. Hadisə bu gündən və ya dünəndən əvvəl olubsa \
+(mətndə tarix, "keçən həftə", "bir neçə gün əvvəl" və s. varsa, ya da sən onun daha əvvəl olduğunu bilirsənsə), \
+importance 3-dən yüksək olmasın.
 
 Oxucunun maraq dairəsi:
 {topics}
@@ -339,7 +355,7 @@ Xəbərlər:
 
 
 def write_alert(item: dict, a: dict) -> dict | None:
-    prompt = f"""Bu xəbər haqqında Telegram üçün qısa izah yaz.
+    prompt = f"""Bu gün: {today_baku()} (Bakı vaxtı). Bu xəbər haqqında Telegram üçün qısa izah yaz.
 
 Əvvəlcə web_fetch ilə məqaləni oxu. Açılmasa (bağlıdır, yönləndirmədir), web_search ilə eyni hadisəni \
 etibarlı mənbədə tap. Yazını yalnız oxuduğun faktlara əsaslandır.
@@ -347,8 +363,11 @@ etibarlı mənbədə tap. Yazını yalnız oxuduğun faktlara əsaslandır.
 - title_az: aydın başlıq, nə baş verdiyini desin
 - story_az: 4-6 cümlə, bir və ya iki abzas. Kim kimdir, əvvəl nə olmuşdu, indi nə baş verdi, \
 bu nəyi dəyişir. Konkret faktlar (rəqəm, ad, tarix) varsa, işlət. Siyahı və başlıqlar yox, axıcı mətn.
+- event_date: hadisənin özünün baş verdiyi tarix (YYYY-MM-DD), məqalənin yox. Bilinmirsə boş.
+- is_fresh: hadisə bu gün və ya dünən baş veribsə true. Daha əvvəl olubsa (məqalə yeni olsa belə) false.
 
 Mənbə: {item['source']}
+Məqalə tarixi: {pub_date(item)}
 Başlıq: {item['title']}
 Qısa təsvir: {item['summary']}
 Link: {item['link']}"""
@@ -483,6 +502,10 @@ def run_check(cfg: dict, dry_run: bool, no_ai: bool) -> None:
                 text = write_alert(it, a)
                 if text is None:
                     continue
+                if not text["is_fresh"]:
+                    print(f"Köhnə hadisə ({text['event_date'] or '?'}), göndərilmədi: {text['title_az']}")
+                    alerted.append({"title_az": text["title_az"], "ts": ts})
+                    continue
                 send_telegram(format_alert(it, a, text), dry_run, preview=True)
                 alerted.append({"title_az": text["title_az"], "ts": ts})
                 sent += 1
@@ -491,7 +514,7 @@ def run_check(cfg: dict, dry_run: bool, no_ai: bool) -> None:
     # köhnə qeydləri təmizlə
     week = ts - 7 * 86400
     seen = {k: v for k, v in seen.items() if v > week}
-    alerted = [a for a in alerted if a["ts"] > ts - 2 * 86400]
+    alerted = [a for a in alerted if a["ts"] > ts - 14 * 86400]
     pending = [p for p in pending if p["published"] > ts - 36 * 3600]
     if not dry_run:
         save_json(SEEN_FILE, seen)
@@ -510,8 +533,13 @@ def run_digest(dry_run: bool) -> None:
     if d is None:
         print("İcmal hazırlanmadı; xəbərlər növbəti icmala saxlanılır.")
         return
-    hour = datetime.now(BAKU).hour
-    label = "səhər" if hour < 14 else "axşam"
+    slot = os.environ.get("DIGEST_SLOT", "")
+    if slot == "0 4 * * *":
+        label = "səhər"
+    elif slot == "0 16 * * *":
+        label = "axşam"
+    else:
+        label = "səhər" if datetime.now(BAKU).hour < 18 else "axşam"
     send_telegram(format_digest(d, {p["id"]: p for p in pending}, label), dry_run)
     if not dry_run:
         save_json(PENDING_FILE, [])
@@ -635,7 +663,7 @@ def main() -> None:
         pending = sorted(load_json(PENDING_FILE, []), key=lambda p: -p.get("importance", 0))[:2]
         for it in pending:
             text = write_alert(it, it)
-            print(f"--- {it['title']}")
+            print(f"--- {it['title']} | event_date={text and text['event_date']} is_fresh={text and text['is_fresh']}")
             print(format_alert(it, it, text) if text else "(alınmadı)")
         return
     if args.mode == "check":

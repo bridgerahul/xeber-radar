@@ -20,6 +20,7 @@ import json
 import os
 import re
 import ssl
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -516,13 +517,119 @@ def run_digest(dry_run: bool) -> None:
         save_json(PENDING_FILE, [])
 
 
+WEEKLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "intro_az": {"type": "string"},
+        "stories": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title_az": {"type": "string"},
+                    "text_az": {"type": "string"},
+                    "ids": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["title_az", "text_az", "ids"],
+                "additionalProperties": False,
+            },
+        },
+        "briefs": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "category": {"type": "string", "enum": list(CATEGORY_LABELS)},
+                    "text_az": {"type": "string"},
+                    "ids": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["category", "text_az", "ids"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["intro_az", "stories", "briefs"],
+    "additionalProperties": False,
+}
+
+
+def week_items(days: int = 7) -> list[dict]:
+    """Son N gündə yığılmış bütün xəbərləri git tarixçəsindən topla (icmal göndərəndə silinirlər)."""
+    found: dict[str, dict] = {}
+    commits = subprocess.run(
+        ["git", "log", f"--since={days} days ago", "--format=%H", "--", "state/pending.json"],
+        cwd=ROOT, capture_output=True, text=True,
+    ).stdout.split()
+    for c in commits:
+        raw = subprocess.run(["git", "show", f"{c}:state/pending.json"], cwd=ROOT,
+                             capture_output=True, text=True).stdout
+        try:
+            for it in json.loads(raw or "[]"):
+                found.setdefault(it["id"], it)
+        except json.JSONDecodeError:
+            continue
+    for it in load_json(PENDING_FILE, []):
+        found.setdefault(it["id"], it)
+    return list(found.values())
+
+
+def run_weekly(dry_run: bool) -> None:
+    items = [i for i in week_items() if i.get("importance", 0) >= 3]
+    items.sort(key=lambda p: -p.get("importance", 0))
+    items = items[:150]
+    print(f"Həftəlik yekun üçün xəbər: {len(items)}")
+    if not items:
+        return
+    news = "\n\n".join(
+        f"[{p['id']}] ({p['source']}, önəm {p.get('importance', '?')})\n{p.get('title_az') or p['title']}\n"
+        f"{p.get('summary_az') or p.get('what_az') or p['summary']}"
+        for p in items
+    )
+    prompt = f"""Aşağıda bu həftə toplanmış texnologiya xəbərləri var. Onlardan həftənin yekununu yaz.
+
+Oxucu bu xəbərləri izləməyib. Həftəni ona bir dostun danışdığı kimi, rahat oxunan, sadə dildə çatdır.
+
+- intro_az: 3-4 cümlə — bu həftə ümumilikdə nə baş verdi, əsas mənzərə
+- stories: həftənin ən önəmli 5-7 hadisəsi. Hər birinə aydın başlıq və 3-5 cümləlik axıcı mətn: \
+kim kimdir, nə baş verdi, niyə önəmlidir. Eyni hadisəni yazan xəbərləri birləşdir (ids-də hamısı).
+- briefs: qalan diqqətəlayiq xəbərlər, kateqoriya üzrə, hər biri 1 cümlə. 10-15-dən çox olmasın. \
+Qeybət, təkrar və əhəmiyyətsizləri at.
+
+Xəbərlər:
+{news}"""
+    d = ask_claude(prompt, WEEKLY_SCHEMA)
+    if d is None:
+        print("Həftəlik yekun hazırlanmadı.")
+        return
+    by_id = {p["id"]: p for p in items}
+
+    def refs(ids: list[str]) -> str:
+        links = [by_id[i] for i in ids if i in by_id][:2]
+        return " ".join(f'<a href="{esc(x["link"])}">[{esc(x["source"])}]</a>' for x in links)
+
+    out = ["🗓 <b>Həftənin yekunu</b>", esc(d["intro_az"])]
+    for n, st in enumerate(d.get("stories", []), 1):
+        out.append(f"<b>{n}. {esc(st['title_az'])}</b>\n{esc(st['text_az'])} {refs(st['ids'])}".rstrip())
+    briefs: dict[str, list[str]] = {}
+    for b in d.get("briefs", []):
+        briefs.setdefault(b["category"], []).append(f"• {esc(b['text_az'])} {refs(b['ids'])}".rstrip())
+    if briefs:
+        out.append("<b>Qısaca digər xəbərlər</b>")
+        for cat, rows in briefs.items():
+            out.append(f"<i>{CATEGORY_LABELS.get(cat, cat)}</i>\n" + "\n".join(rows))
+    send_telegram("\n\n".join(out), dry_run)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["check", "digest", "test-alert"])
+    ap.add_argument("mode", choices=["check", "digest", "test-alert", "weekly"])
     ap.add_argument("--dry-run", action="store_true", help="Telegram-a göndərmə, state yazma")
     ap.add_argument("--no-ai", action="store_true", help="Claude-u çağırma (yalnız check)")
     args = ap.parse_args()
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+    if args.mode == "weekly":
+        run_weekly(args.dry_run)
+        return
     if args.mode == "test-alert":
         # Sınaq: yığılmış ən önəmli 2 xəbər üçün təcili mətn yaz və ekrana çıxar (Telegram-a göndərmir)
         pending = sorted(load_json(PENDING_FILE, []), key=lambda p: -p.get("importance", 0))[:2]

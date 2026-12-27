@@ -1,17 +1,22 @@
 name: Xəbər radarı
 
 on:
+  # Gündə 2 icmal. GitHub cədvəli gecikə və ya düşə bilir, ona görə hər icmal üçün
+  # 3 cəhd var; birincisi göndərir, qalanları heç nə etmir.
   schedule:
-    - cron: "*/15 * * * *"   # hər 15 dəqiqədən bir yoxlama
-    - cron: "0 4 * * *"      # 08:00 Bakı — səhər icmalı
-    - cron: "0 16 * * *"     # 20:00 Bakı — axşam icmalı
+    - cron: "23 3 * * *"     # 07:23 Bakı — səhər icmalı
+    - cron: "53 4 * * *"     # ehtiyat
+    - cron: "23 6 * * *"     # ehtiyat
+    - cron: "23 15 * * *"    # 19:23 Bakı — axşam icmalı
+    - cron: "53 16 * * *"    # ehtiyat
+    - cron: "23 18 * * *"    # ehtiyat
   workflow_dispatch:
     inputs:
       mode:
-        description: "check, digest və ya test-alert (sınaq, Telegram-a göndərmir)"
-        default: check
+        description: "daily (yığ + icmal), check, digest, weekly və ya test-alert (sınaq)"
+        default: daily
         type: choice
-        options: [check, digest, test-alert, weekly]
+        options: [daily, check, digest, test-alert, weekly]
       test_query:
         description: "test-alert üçün: başlıqda axtarılan söz (istəyə bağlı)"
         default: ""
@@ -37,22 +42,21 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Son vəziyyəti götür
+        run: git pull -q origin main || true
       - name: Rejimi seç
         id: mode
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 4 * * *" ] || [ "${{ github.event.schedule }}" = "0 16 * * *" ]; then
-            echo "mode=digest" >> "$GITHUB_OUTPUT"
           else
-            echo "mode=check" >> "$GITHUB_OUTPUT"
+            echo "mode=daily" >> "$GITHUB_OUTPUT"
           fi
       - name: Radarı işə sal
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DIGEST_SLOT: ${{ github.event.schedule }}
           TEST_QUERY: ${{ inputs.test_query }}
         run: python radar/main.py ${{ steps.mode.outputs.mode }}
       - name: Vəziyyəti yadda saxla

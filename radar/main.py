@@ -37,6 +37,7 @@ STATE_DIR = ROOT / "state"
 SEEN_FILE = STATE_DIR / "seen.json"
 PENDING_FILE = STATE_DIR / "pending.json"
 ALERTED_FILE = STATE_DIR / "alerted.json"
+LAST_DIGEST_FILE = STATE_DIR / "last_digest.json"
 
 MODEL = "claude-opus-5-6"
 USER_AGENT = "Mozilla/5.0 (compatible; news-radar/1.0)"
@@ -473,17 +474,18 @@ def format_digest(d: dict, by_id: dict[str, dict], label: str) -> str:
 
 # ---------------------------------------------------------------- modes
 
-def run_check(cfg: dict, dry_run: bool, no_ai: bool) -> None:
+def run_check(cfg: dict, dry_run: bool, no_ai: bool, send_alerts: bool = True) -> None:
     seen = load_json(SEEN_FILE, {})
     pending = load_json(PENDING_FILE, [])
     alerted = load_json(ALERTED_FILE, [])
 
     items = collect_new_items(cfg, seen)
     print(f"Yeni namizəd xəbər: {len(items)}")
-    batch, rest = items[:40], items[40:]
+    limit = cfg.get("max_items_per_run", 240)
+    batch, rest = items[:limit], items[limit:]
     ts = now_ts()
 
-    # 40-dan artıq olanlar (adətən yalnız ilk işə salınmada) ötürülür ki, xərc artmasın
+    # limitdən artıq olanlar ötürülür ki, xərc artmasın
     for it in rest:
         seen[it["id"]] = ts
 
@@ -493,10 +495,18 @@ def run_check(cfg: dict, dry_run: bool, no_ai: bool) -> None:
         return
 
     if batch:
-        results = analyze(batch, cfg, alerted)
-        if not results:
-            print("Claude cavab vermədi; bu xəbərlər növbəti dəfə yenidən yoxlanacaq.")
-            batch = []
+        # Claude-a 40-lıq hissələrlə göndərilir
+        results = {}
+        done = []
+        for i in range(0, len(batch), 40):
+            part = batch[i:i + 40]
+            r = analyze(part, cfg, alerted)
+            if r:
+                results.update(r)
+                done += part
+            else:
+                print("Claude bu hissəyə cavab vermədi; növbəti dəfə yenidən yoxlanacaq.")
+        batch = done
         sent = 0
         for it in sorted(batch, key=lambda x: -results.get(x["id"], {}).get("importance", 0)):
             seen[it["id"]] = ts
@@ -505,6 +515,7 @@ def run_check(cfg: dict, dry_run: bool, no_ai: bool) -> None:
                 continue
             pending.append({**it, **a})
             if (a["importance"] >= cfg.get("alert_min_importance", 4)
+                    and send_alerts
                     and not a["repeats_alerted"]
                     and sent < cfg.get("max_alerts_per_run", 5)):
                 text = write_alert(it, a)
@@ -530,7 +541,7 @@ def run_check(cfg: dict, dry_run: bool, no_ai: bool) -> None:
         save_json(ALERTED_FILE, alerted)
 
 
-def run_digest(dry_run: bool) -> None:
+def run_digest(dry_run: bool, label: str | None = None) -> None:
     pending = load_json(PENDING_FILE, [])
     if not pending:
         print("İcmal üçün xəbər yoxdur.")
@@ -541,13 +552,8 @@ def run_digest(dry_run: bool) -> None:
     if d is None:
         print("İcmal hazırlanmadı; xəbərlər növbəti icmala saxlanılır.")
         return
-    slot = os.environ.get("DIGEST_SLOT", "")
-    if slot == "0 4 * * *":
-        label = "səhər"
-    elif slot == "0 16 * * *":
-        label = "axşam"
-    else:
-        label = "səhər" if datetime.now(BAKU).hour < 18 else "axşam"
+    if label is None:
+        label = "səhər" if datetime.now(BAKU).hour < 16 else "axşam"
     send_telegram(format_digest(d, {p["id"]: p for p in pending}, label), dry_run)
     if not dry_run:
         save_json(PENDING_FILE, [])
@@ -658,7 +664,7 @@ Xəbərlər:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["check", "digest", "test-alert", "weekly"])
+    ap.add_argument("mode", choices=["daily", "check", "digest", "test-alert", "weekly"])
     ap.add_argument("--dry-run", action="store_true", help="Telegram-a göndərmə, state yazma")
     ap.add_argument("--no-ai", action="store_true", help="Claude-u çağırma (yalnız check)")
     args = ap.parse_args()
@@ -677,6 +683,22 @@ def main() -> None:
             text = write_alert(it, it)
             print(f"--- {it['title']} | event_date={text and text['event_date']} is_fresh={text and text['is_fresh']}")
             print(format_alert(it, it, text) if text else "(alınmadı)")
+        return
+    if args.mode == "daily":
+        # Gündə 2 dəfə: yeni xəbərləri yığ və icmal göndər.
+        # GitHub cədvəli gecikib-düşə bildiyi üçün hər vaxta bir neçə ehtiyat cədvəl var;
+        # bu vaxt üçün icmal artıq göndərilibsə, təkrar göndərilmir.
+        label = "səhər" if datetime.now(timezone.utc).hour < 12 else "axşam"
+        slot = f"{datetime.now(BAKU).strftime('%Y-%m-%d')} {label}"
+        if load_json(LAST_DIGEST_FILE, {}).get("slot") == slot:
+            print(f"{slot} icmalı artıq göndərilib.")
+            return
+        run_check(cfg, args.dry_run, args.no_ai, send_alerts=False)
+        if args.no_ai:
+            return
+        run_digest(args.dry_run, label)
+        if not args.dry_run:
+            save_json(LAST_DIGEST_FILE, {"slot": slot})
         return
     if args.mode == "check":
         run_check(cfg, args.dry_run, args.no_ai)

@@ -3,9 +3,8 @@
 Texnologiya dünyasında baş verənləri (yeni AI modellər, Çin, ABŞ, startaplar, liderlərin addımları) izləyir,
 Claude ilə **sadə Azərbaycan dilində** izah edir və **Telegram**-a göndərir.
 
-- ⚡ **Təcili xəbər** (önəm 5/5): dərhal gəlir — nə oldu, niyə önəmlidir, mənbə linki
-- 📋 **İcmal**: 08:00 və 20:00 (Bakı) — qısa məzmun + bölmələr üzrə tam shortlist + sözlük
-- GitHub Actions-da hər 15 dəqiqədən bir işləyir (kompüter sönülü olsa da)
+- 📋 **İcmal**: gündə 2 dəfə, təxminən 07:30 və 19:30 (Bakı) — qısa məzmun + bölmələr üzrə tam shortlist + sözlük
+- GitHub Actions-da işləyir (kompüter sönülü olsa da). GitHub bəzən gecikdirir, ona görə hər icmal üçün 3 ehtiyat vaxt var
 
 ## Quraşdırma (bir dəfəlik)
 
@@ -21,7 +20,6 @@ Claude ilə **sadə Azərbaycan dilində** izah edir və **Telegram**-a göndər
 
 ## Ayarlar — `config.yaml`
 
-- `alert_min_importance`: 5 etsən yalnız ən böyük xəbərlər dərhal gəlir
 - `people`, `keywords`, `feeds`: adam, söz, mənbə əlavə et / sil
 
 ## Lokal sınaq
@@ -35,5 +33,5 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 ## Xərc
 
 Claude Opus 5.6 yalnız yeni xəbər olanda çağırılır, bir dəfədə ən çox 40 xəbər. Təxminən gündə $1-3.
-GitHub Actions: private repoda ayda 2000 dəqiqə pulsuzdur; 30 dəqiqəlik interval ayda ~1500 dəqiqə edir.
+GitHub Actions: repo public olduğu üçün pulsuzdur.
 Daha tez istəsən (`*/15`), limit keçilir — o zaman repo-nu public etmək olar (Actions limitsiz olur).

@@ -660,7 +660,11 @@ def main() -> None:
         return
     if args.mode == "test-alert":
         # Sınaq: yığılmış ən önəmli 2 xəbər üçün təcili mətn yaz və ekrana çıxar (Telegram-a göndərmir)
-        pending = sorted(load_json(PENDING_FILE, []), key=lambda p: -p.get("importance", 0))[:2]
+        pool = load_json(PENDING_FILE, []) or week_items()
+        q = os.environ.get("TEST_QUERY", "").lower()
+        if q:
+            pool = [p for p in pool if q in (p.get("title", "") + p.get("source", "")).lower()]
+        pending = sorted(pool, key=lambda p: -p.get("importance", 0))[:2]
         for it in pending:
             text = write_alert(it, it)
             print(f"--- {it['title']} | event_date={text and text['event_date']} is_fresh={text and text['is_fresh']}")

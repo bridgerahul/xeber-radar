@@ -12,6 +12,10 @@ on:
         default: check
         type: choice
         options: [check, digest, test-alert, weekly]
+      test_query:
+        description: "test-alert üçün: başlıqda axtarılan söz (istəyə bağlı)"
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -49,6 +53,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DIGEST_SLOT: ${{ github.event.schedule }}
+          TEST_QUERY: ${{ inputs.test_query }}
         run: python radar/main.py ${{ steps.mode.outputs.mode }}
       - name: Vəziyyəti yadda saxla
         if: always()

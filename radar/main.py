@@ -327,6 +327,9 @@ DİQQƏT: məqalənin yeni olması hadisənin yeni olması demək deyil. Çox va
 hadisəni təkrar yazır, şərh edir və ya gec xəbər verir. Hadisə bu gündən və ya dünəndən əvvəl olubsa \
 (mətndə tarix, "keçən həftə", "bir neçə gün əvvəl" və s. varsa, ya da sən onun daha əvvəl olduğunu bilirsənsə), \
 importance 3-dən yüksək olmasın.
+AMMA köhnə hadisə ilə bağlı bu gün/dünən baş verən YENİ inkişaf təzə hadisədir və adi qaydada qiymətləndirilir: \
+yeni fakt və ya rəqəm, rəsmi cavab, dövlət qərarı, məhkəmə, geri çəkilmə, önəmli şəxsin yeni açıqlaması və ya \
+fikri. Yalnız köhnəni təkrar danışan, icmal edən və ya şərh edən yazı köhnə sayılır.
 
 Oxucunun maraq dairəsi:
 {topics}
@@ -341,7 +344,8 @@ qərarı/qadağa, milyardlıq alış, sahəni sarsıdan olay. Ayda bir neçə d�
 - category: ai_models | china | usa | startups | people | other
 - title_az: aydın Azərbaycan dilində başlıq (nə baş verdiyini desin)
 - summary_az: 1-2 cümlə, kontekstlə: kim kimdir, nə baş verdi, nə dəyişir
-- repeats_alerted: bu hadisə artıq göndərilmiş xəbərlərdən birinin təkrarıdırsa true
+- repeats_alerted: bu xəbər artıq göndərilmiş xəbərlərdən birini sadəcə təkrarlayırsa true. \
+Eyni mövzuda yeni inkişafdırsa (yeni fakt, cavab, qərar, açıqlama) false
 
 Artıq göndərilmiş təcili xəbərlər:
 {recent}
@@ -363,8 +367,12 @@ etibarlı mənbədə tap. Yazını yalnız oxuduğun faktlara əsaslandır.
 - title_az: aydın başlıq, nə baş verdiyini desin
 - story_az: 4-6 cümlə, bir və ya iki abzas. Kim kimdir, əvvəl nə olmuşdu, indi nə baş verdi, \
 bu nəyi dəyişir. Konkret faktlar (rəqəm, ad, tarix) varsa, işlət. Siyahı və başlıqlar yox, axıcı mətn.
-- event_date: hadisənin özünün baş verdiyi tarix (YYYY-MM-DD), məqalənin yox. Bilinmirsə boş.
-- is_fresh: hadisə bu gün və ya dünən baş veribsə true. Daha əvvəl olubsa (məqalə yeni olsa belə) false.
+- event_date: bu məqalənin xəbər verdiyi ən son yeniliyin tarixi (YYYY-MM-DD), məqalənin özünün yox. \
+Bilinmirsə boş.
+- is_fresh: məqalədə bu gün və ya dünən baş vermiş yeni bir şey varsa true. Bu, köhnə hadisə ilə bağlı \
+yeni inkişaf da ola bilər: yeni fakt, rəsmi cavab, qərar, önəmli şəxsin yeni açıqlaması və ya fikri. \
+Onda story_az-da əvvəlcə köhnə hadisəni bir cümlə ilə xatırlat, sonra yeniliyi danış. \
+Məqalə yalnız köhnə hadisəni təkrar danışır və ya şərh edirsə false.
 
 Mənbə: {item['source']}
 Məqalə tarixi: {pub_date(item)}
